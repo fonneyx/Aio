@@ -47,13 +47,16 @@ class ProbeCreate(BaseModel):
 
 class JobCreate(BaseModel):
     url: Url
-    kind: Literal["video", "audio"] = "video"
+    kind: Literal["video", "audio", "subtitles"] = "video"
     # Video: "best" or a maximum resolution (the smaller dimension), e.g. "2160" for 4K.
     quality: str = "best"
     codec: str = "best"
     hdr: bool = False
     container: str = "mp4"
     subtitles: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    # Subtitles-only: also save the description (.txt) and the thumbnail (image file).
+    save_description: bool = False
+    save_thumbnail: bool = False
     # Audio
     audio_format: str = "mp3"
     audio_bitrate: str | None = None

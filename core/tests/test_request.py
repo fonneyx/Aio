@@ -36,6 +36,8 @@ def test_quality_accepts_ints():
     {"subtitles": "../etc"},
     {"kind": "audio", "audio_format": "aiff"},
     {"kind": "audio", "audio_bitrate": "999"},
+    {"kind": "subtitles"},
+    {"kind": "subtitles", "start": "0:30"},
     {"start": "0:30", "end": "0:10"},
     {"start": "abc"},
     {"start": -5},
@@ -44,6 +46,12 @@ def test_quality_accepts_ints():
 def test_invalid(fields):
     with pytest.raises(ValueError):
         Request("u", **fields)
+
+
+def test_subtitles_only_needs_a_language_and_no_trim():
+    r = Request("u", "subtitles", subtitles="en")
+    assert (r.kind, r.subtitles) == ("subtitles", "en")
+    assert not r.trimmed
 
 
 def test_format_sort():

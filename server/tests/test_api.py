@@ -113,6 +113,17 @@ def test_options_reach_the_engine(tmp_path):
     assert engine.requests[1] == Request("https://example.com/a", "audio", audio_format="opus")
 
 
+def test_subtitles_only_job_reaches_the_engine(tmp_path):
+    engine = FakeEngine()
+    body = {"url": "https://example.com/v", "kind": "subtitles", "subtitles": "en",
+            "save_description": True, "save_thumbnail": True}
+    with make_client(tmp_path, engine) as client:
+        res = client.post("/api/jobs", json=body)
+        assert res.status_code == 202
+        wait_for(client, res.json()["id"])
+    assert engine.requests[0] == Request(**body)
+
+
 def test_probe(tmp_path):
     with make_client(tmp_path, FakeEngine()) as client:
         res = client.post("/api/probe", json={"url": " https://example.com/v "})
@@ -139,6 +150,8 @@ def test_probe(tmp_path):
         {"url": "https://example.com", "kind": "audio", "audio_format": "aiff"},
         {"url": "https://example.com", "kind": "audio", "audio_format": "mp3", "audio_bitrate": "999"},
         {"url": "https://example.com", "kind": "gif"},
+        {"url": "https://example.com", "kind": "subtitles"},
+        {"url": "https://example.com", "kind": "subtitles", "subtitles": "en", "start": "0:30"},
         {"url": "https://example.com", "start": "0:30", "end": "0:10"},
         {"url": "https://example.com", "start": "abc"},
         {"url": "https://example.com", "start": -5},
