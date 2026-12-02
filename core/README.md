@@ -83,12 +83,14 @@ Invalid combinations raise `ValueError` when the `Request` is created.
 | Field | Values | Default |
 |---|---|---|
 | `url` | link to a video, track, post, short playlist or image gallery | required |
-| `kind` | `video`, `audio` | `video` |
+| `kind` | `video`, `audio`, `subtitles` | `video` |
 | `quality` | `best` (up to 4K) or a maximum resolution, e.g. `1080` | `best` |
 | `codec` | `best` (AV1/VP9) or `compatible` (H.264/AAC) | `best` |
 | `hdr` | prefer HDR streams | `False` |
 | `container` | `mp4`, `mkv` | `mp4` |
 | `subtitles` | language code to embed, e.g. `en`, or `en-orig` for auto-generated | none |
+| `save_description` | with `kind="subtitles"`: also save the description as `.txt` | `False` |
+| `save_thumbnail` | with `kind="subtitles"`: also save the thumbnail as an image file | `False` |
 | `audio_format` | `original`, `mp3`, `m4a`, `opus`, `flac`, `wav` | `mp3` |
 | `audio_bitrate` | mp3: `320` `256` `192` `128`; m4a: `256` `192` `128` | highest |
 | `sponsorblock` | cut sponsor segments (YouTube) | `False` |

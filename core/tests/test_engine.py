@@ -136,6 +136,39 @@ def test_trimmed_clips_skip_subtitles(engine):
     assert "FFmpegEmbedSubtitle" not in keys and "writesubtitles" not in options
 
 
+def test_subtitles_only_downloads_no_media(engine):
+    keys, options = pp_keys(engine, Request("u", "subtitles", subtitles="en"))
+    assert keys == []  # no remux, no embed, no tags: there is no media file
+    assert options["skip_download"] is True
+    assert options["writesubtitles"] is True and options["writeautomaticsub"] is True
+    assert options["subtitleslangs"] == ["en"]
+    assert options["subtitlesformat"] == "srt/best"
+    assert "writedescription" not in options and "writethumbnail" not in options
+
+
+def test_subtitles_only_extras(engine):
+    _, options = pp_keys(engine, Request("u", "subtitles", subtitles="en", save_description=True, save_thumbnail=True))
+    assert options["writedescription"] is True and options["writethumbnail"] is True
+
+
+def test_subtitle_sidecars_are_collected_from_the_media_path(tmp_path):
+    from aio_grab.engine import _subtitle_files
+
+    media = tmp_path / "Clip [abc].mp4"
+    media.touch()
+    (tmp_path / "Clip [abc].en.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n", encoding="utf-8")
+    (tmp_path / "Clip [abc].description").write_text("About this clip", encoding="utf-8")
+    (tmp_path / "Clip [abc].jpg").write_bytes(b"\xff\xd8\xff")
+    (tmp_path / "Unrelated.en.srt").write_text("x", encoding="utf-8")
+    entry = {"requested_downloads": [{"filepath": str(media)}],
+             "requested_subtitles": {"en": {"ext": "srt"}}}
+    request = Request("u", "subtitles", subtitles="en", save_description=True, save_thumbnail=True)
+    files = _subtitle_files(entry, request, tmp_path)
+    assert [f.name for f in files] == ["Clip [abc].en.srt", "Clip [abc].txt", "Clip [abc].jpg"]
+    assert not (tmp_path / "Clip [abc].description").exists()  # renamed to .txt
+    assert "Unrelated.en.srt" not in [f.name for f in files]
+
+
 @pytest.mark.parametrize("audio_format, cover", [("mp3", True), ("flac", True), ("wav", False), ("original", False)])
 def test_audio_postprocessor_chain(engine, audio_format, cover):
     keys, options = pp_keys(engine, Request("u", "audio", audio_format=audio_format))

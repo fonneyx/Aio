@@ -54,6 +54,7 @@ aio-grab https://youtu.be/dQw4w9WgXcQ           # best video, up to 4K
 aio-grab -q 1080 --compatible URL               # 1080p H.264, plays on any device
 aio-grab -x URL                                 # MP3, 320 kbps
 aio-grab -x -f flac URL                         # lossless audio
+aio-grab --subs-only en <link>                  # subtitles only, as .srt, no video
 aio-grab --start 1:30 --end 2:00 URL            # only that part
 aio-grab -i URL                                 # list qualities and sizes, download nothing
 aio-grab -a links.txt -o ~/Downloads            # one link per line

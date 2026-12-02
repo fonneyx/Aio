@@ -49,6 +49,14 @@ def test_video_flags(fake, tmp_path):
     assert (request.quality, request.codec, request.container, request.subtitles) == ("720", "compatible", "mkv", "en")
 
 
+def test_subs_only_downloads_subtitles_not_video(fake, tmp_path):
+    assert cli.main(["--subs-only", "en", "--save-description", "--save-thumbnail", "-o", str(tmp_path),
+                     "https://youtu.be/x"]) == 0
+    [request] = fake["engine"].requests
+    assert request.kind == "subtitles" and request.subtitles == "en"
+    assert request.save_description is True and request.save_thumbnail is True
+
+
 def test_info_json(fake, capsys):
     assert cli.main(["--info", "--json", "https://youtu.be/x"]) == 0
     assert json.loads(capsys.readouterr().out)["title"] == "Clip"
