@@ -129,7 +129,7 @@ platform. Their names only show which sites work. The software comes without war
 ## Privacy
 
 Aio has no analytics or telemetry and sends nothing to its authors. It connects only to the sites you download
-from, and to GitHub once to get ffmpeg if none is installed.
+from, to the chat service if you run a bot, and to GitHub once to get ffmpeg if none is installed.
 
 The server log contains every link that it downloads, so keep the log private. A cookies file gives access to your
 account on that site, so protect it like a password. If other people use your server, you are responsible for
