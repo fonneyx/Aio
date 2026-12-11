@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-KINDS = ("video", "audio")
+KINDS = ("video", "audio", "subtitles")
 VIDEO_CODECS = ("best", "compatible")  # best: AV1/VP9 up to 4K; compatible: H.264/AAC, plays everywhere
 # Highest resolution offered. 8K files run to tens of GB and are too heavy to play or edit on most machines.
 MAX_RES = 2160
@@ -52,6 +52,10 @@ class Request:
     hdr: bool = False
     container: str = "mp4"
     subtitles: str | None = None  # language code to embed, e.g. "en", or "en-orig" for auto-generated
+    # Subtitles-only downloads (kind == "subtitles"): save the description as .txt and the thumbnail
+    # as an image file next to the .srt.
+    save_description: bool = False
+    save_thumbnail: bool = False
     # Audio
     audio_format: str = "mp3"
     audio_bitrate: str | None = None  # kbps, for mp3 and m4a; defaults to the highest
@@ -66,6 +70,13 @@ class Request:
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"Kind must be one of: {', '.join(KINDS)}")
+        if self.kind == "subtitles":
+            if not self.subtitles:
+                raise ValueError("Choose a subtitle language, e.g. en")
+            if self.trimmed:
+                raise ValueError("Subtitles can't be trimmed; download them without a start or end")
+        elif self.save_description or self.save_thumbnail:
+            raise ValueError("The description and thumbnail can only be saved with a subtitles download")
         quality = str(self.quality)
         if quality != "best" and not (quality.isdigit() and 144 <= int(quality) <= MAX_RES):
             raise ValueError(f"Quality must be 'best' or a resolution from 144 to {MAX_RES}")

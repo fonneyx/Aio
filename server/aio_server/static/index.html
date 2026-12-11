@@ -155,6 +155,7 @@
   .tag { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--muted); }
   .tag.hot { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
   .row.audio { grid-template-columns: 76px minmax(0, 1fr) auto; }
+  .row.lang { grid-template-columns: minmax(0, 1fr) auto; }
   .preview > div { min-width: 0; }
   .row .desc { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -247,6 +248,7 @@
     .bar .btn { padding: 0 14px; }
     .settings { grid-template-columns: 1fr; }
     .row { grid-template-columns: 58px minmax(0, 1fr) auto; padding: 8px 12px; }
+    .row.lang { grid-template-columns: minmax(0, 1fr) auto; }
     .job { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px; }
     /* The download button stays in reach while you scroll through the options. */
     .action {
@@ -265,6 +267,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></symbol>
+  <symbol id="i-captions" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15h4M14 15h3M7 11h2M12 11h5"/></symbol>
   <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
@@ -315,6 +318,7 @@
           <div class="tabs" role="tablist">
             <button class="tab" role="tab" id="tab-video" aria-selected="true" aria-controls="pane-video"><svg class="icon"><use href="#i-film"/></svg>Video</button>
             <button class="tab" role="tab" id="tab-audio" aria-selected="false" aria-controls="pane-audio"><svg class="icon"><use href="#i-music"/></svg>Audio</button>
+            <button class="tab" role="tab" id="tab-subs" aria-selected="false" aria-controls="pane-subs"><svg class="icon"><use href="#i-captions"/></svg>Subtitles</button>
           </div>
 
           <div id="pane-video" role="tabpanel">
@@ -361,6 +365,19 @@
               </div>
             </div>
             <p class="note" id="audio-note"></p>
+          </div>
+
+          <div id="pane-subs" role="tabpanel" hidden>
+            <div class="rows" id="subs-rows" role="radiogroup" aria-label="Subtitle language"></div>
+            <div class="extras" id="subs-extras">
+              <button type="button" class="chip-toggle" id="save-description" aria-pressed="false">
+                <svg class="icon"><use href="#i-check"/></svg>Also save the description
+              </button>
+              <button type="button" class="chip-toggle" id="save-thumbnail" aria-pressed="false">
+                <svg class="icon"><use href="#i-check"/></svg>Also save the thumbnail
+              </button>
+            </div>
+            <p class="note" id="subs-note"></p>
           </div>
 
           <div id="pane-images" hidden>
@@ -439,6 +456,7 @@ const state = {
   url: null, summary: null, tab: "video",
   res: null, codec: "best", hdr: false, container: "mp4", subtitles: "",
   audioFormat: "original", mp3Bitrate: "320", sponsorblock: false, trim: false,
+  subsOnly: "", saveDescription: false, saveThumbnail: false,
 };
 
 // ---- engine status ----
@@ -549,13 +567,17 @@ function showPreview(url, s) {
   state.res = (rows.find((r) => r.res === 1080) || rows[0])?.res ?? null;
   state.hdr = false;
   state.subtitles = "";
+  // Subtitles-only: English first if there is one, else the first language listed.
+  state.subsOnly = (s.subtitles.find((t) => /^en\b/.test(t.code)) || s.subtitles[0])?.code ?? "";
   const images = s.kind === "images";
   state.tab = images ? "images" : !rows.length ? "audio" : state.tab === "images" ? "video" : state.tab;
+  if (state.tab === "subs" && !s.subtitles.length) state.tab = "video";
   document.querySelector(".tabs").hidden = images;
-  document.querySelector(".extras").hidden = images;
+  document.querySelector(".extras:not(#subs-extras)").hidden = images;
   $("images-note").textContent = images
     ? (s.items > 1 ? `${s.items} images, saved together as one ZIP at full size.` : "One image, saved at full size.") : "";
   $("tab-video").disabled = !rows.length;
+  $("tab-subs").hidden = !s.subtitles.length || s.kind === "post";
   $("hdr-setting").hidden = !rows.some((r) => r.hdr);
   $("sponsorblock").hidden = !s.sponsorblock;
   if (!s.sponsorblock) state.sponsorblock = false;
@@ -573,7 +595,7 @@ function showPreview(url, s) {
 function render() {
   const s = state.summary;
   if (!s) return;
-  for (const t of ["video", "audio"]) {
+  for (const t of ["video", "audio", "subs"]) {
     $(`tab-${t}`).setAttribute("aria-selected", state.tab === t);
     $(`pane-${t}`).hidden = state.tab !== t;
   }
@@ -583,11 +605,16 @@ function render() {
   });
   $("sponsorblock").setAttribute("aria-pressed", state.sponsorblock);
   $("trim-toggle").setAttribute("aria-pressed", state.trim);
-  $("trim").hidden = !state.trim || state.tab === "images";
+  $("trim").hidden = !state.trim || state.tab === "images" || state.tab === "subs";
+  // Skipping sponsors and trimming don't apply to a subtitle file.
+  document.querySelector(".extras:not(#subs-extras)").hidden = state.tab === "images" || state.tab === "subs";
+  $("save-description").setAttribute("aria-pressed", state.saveDescription);
+  $("save-thumbnail").setAttribute("aria-pressed", state.saveThumbnail);
   $("pane-images").hidden = state.tab !== "images";
 
   renderVideoRows(s);
   renderAudioRows(s);
+  renderSubsRows(s);
 
   const size = selectedSize();
   $("download-size").textContent = size ? `· ${formatBytes(size)}` : "";
@@ -661,9 +688,25 @@ function renderAudioRows(s) {
     ? `The source is ${source} kbps ${s.audio.codec}. A higher MP3 bitrate makes a bigger file but can't add detail that isn't there.` : "";
 }
 
+function renderSubsRows(s) {
+  $("subs-rows").replaceChildren(...s.subtitles.map((t) => {
+    const b = el("button", { className: "row lang", type: "button", role: "radio" });
+    b.setAttribute("aria-checked", state.subsOnly === t.code);
+    const name = el("span", { className: "q", textContent: t.name.replace(/ \(auto-generated\)$/, "") });
+    const kind = el("span", { className: "spec mono" });
+    if (t.auto) kind.append(el("span", { className: "tag", textContent: "Auto" }));
+    kind.append(t.code);
+    b.append(name, kind);
+    b.addEventListener("click", () => { state.subsOnly = t.code; render(); });
+    return b;
+  }));
+  const extras = state.saveDescription || state.saveThumbnail;
+  $("subs-note").textContent = `Saved as an .srt file, which opens in any video player and editor.${extras ? " With extras, everything comes in one ZIP." : ""}`;
+}
+
 function selectedSize() {
   const s = state.summary;
-  if (state.tab === "images") return null;
+  if (state.tab === "images" || state.tab === "subs") return null;
   if (state.tab === "audio") return audioSize(state.audioFormat, s);
   const row = s.video.find((r) => r.res === state.res);
   return row ? videoPick(row).size : null;
@@ -672,6 +715,11 @@ function selectedSize() {
 function describeChoice() {
   const s = state.summary;
   if (state.tab === "images") return s.items > 1 ? `${s.items} images · ZIP` : "Image";
+  if (state.tab === "subs") {
+    const t = s.subtitles.find((x) => x.code === state.subsOnly);
+    return ["Subtitles", t ? t.name.replace(/ \(auto-generated\)$/, "") : null, "SRT",
+            state.saveDescription ? "description" : null, state.saveThumbnail ? "thumbnail" : null].filter(Boolean).join(" · ");
+  }
   if (state.tab === "audio") {
     const f = AUDIO_FORMATS.find((x) => x.id === state.audioFormat);
     return f.id === "mp3" ? `MP3 · ${state.mp3Bitrate} kbps` : f.id === "original" ? `Original · ${s.audio?.codec ?? "source"}` : f.name;
@@ -686,6 +734,9 @@ function describeChoice() {
 // ---- controls ----
 $("tab-video").addEventListener("click", () => { state.tab = "video"; render(); });
 $("tab-audio").addEventListener("click", () => { state.tab = "audio"; render(); });
+$("tab-subs").addEventListener("click", () => { state.tab = "subs"; render(); });
+$("save-description").addEventListener("click", () => { state.saveDescription = !state.saveDescription; render(); });
+$("save-thumbnail").addEventListener("click", () => { state.saveThumbnail = !state.saveThumbnail; render(); });
 document.querySelectorAll(".seg").forEach((seg) => seg.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
@@ -703,6 +754,9 @@ $("download").addEventListener("click", async () => {
   const body = { url: state.url, kind: state.tab === "audio" ? "audio" : "video", sponsorblock: state.sponsorblock };
   if (state.tab === "images") {
     body.sponsorblock = false;
+  } else if (state.tab === "subs") {
+    Object.assign(body, { kind: "subtitles", subtitles: state.subsOnly, sponsorblock: false,
+                          save_description: state.saveDescription, save_thumbnail: state.saveThumbnail });
   } else if (state.tab === "video") {
     Object.assign(body, { quality: String(state.res ?? "best"), codec: state.codec, hdr: state.hdr, container: state.container });
     if (state.subtitles) body.subtitles = state.subtitles;
@@ -710,7 +764,7 @@ $("download").addEventListener("click", async () => {
     body.audio_format = state.audioFormat;
     if (state.audioFormat === "mp3") body.audio_bitrate = state.mp3Bitrate;
   }
-  if (state.trim && state.tab !== "images") {
+  if (state.trim && state.tab !== "images" && state.tab !== "subs") {
     if ($("start").value.trim()) body.start = $("start").value.trim();
     if ($("end").value.trim()) body.end = $("end").value.trim();
     body.precise_trim = $("precise").checked;

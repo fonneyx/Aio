@@ -208,6 +208,8 @@ class Engine:
                 thumbnail=thumbnail(entries[0]) or thumbnail(info),
                 duration=sum(e.get("duration") or 0 for e in entries) or None,
             )
+            if request.kind == "subtitles" and not post and not _has_subtitles(info, request.subtitles):
+                raise EngineError(_no_subtitles(request.subtitles))
             options = self._options(request, out_dir, progress, post=post)
             if post:
                 progress.items = len(entries)
@@ -221,7 +223,12 @@ class Engine:
 
         # A failed item in a post is skipped (None entry) rather than failing the whole post.
         done = (info.get("entries") or []) if post else [info]
-        files = [Path(e["requested_downloads"][0]["filepath"]) for e in done if e and e.get("requested_downloads")]
+        if request.kind == "subtitles":
+            files = [f for e in done if e for f in _subtitle_files(e, request)]
+            if not any(f.suffix == ".srt" for f in files):
+                raise EngineError(_no_subtitles(request.subtitles))
+        else:
+            files = [Path(e["requested_downloads"][0]["filepath"]) for e in done if e and e.get("requested_downloads")]
         files = [f for f in files if f.is_file()]
         if not files:
             raise EngineError("The download finished but produced no file.")
@@ -321,10 +328,30 @@ class Engine:
 
         # Order follows yt-dlp's own CLI: cut detection, conversion, subtitles, chapter edits, tags, cover.
         postprocessors = []
-        if request.sponsorblock:
+        subtitles_only = request.kind == "subtitles"
+        if request.sponsorblock and not subtitles_only:
             postprocessors.append({"key": "SponsorBlock", "categories": SPONSORBLOCK_CATEGORIES, "when": "after_filter"})
 
-        if request.kind == "audio":
+        if subtitles_only:
+            # No media at all: yt-dlp fetches only the subtitle track and, when asked, the
+            # description and thumbnail as sidecar files. skip_download keeps the streams off
+            # the disk, but a format must still resolve, and "best" (one file with both video
+            # and audio) doesn't always exist on YouTube.
+            options["format"] = "bv*+ba/b"
+            options["skip_download"] = True
+            options["writesubtitles"] = True
+            options["writeautomaticsub"] = True
+            options["subtitleslangs"] = [request.subtitles]
+            options["subtitlesformat"] = "srt/best"
+            # Sites that only offer VTT or another format still give an .srt.
+            postprocessors.append({"key": "FFmpegSubtitlesConvertor", "format": "srt", "when": "before_dl"})
+            if request.save_description:
+                options["writedescription"] = True
+            if request.save_thumbnail:
+                options["writethumbnail"] = True
+                postprocessors.append({"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"})
+            cover_art = False
+        elif request.kind == "audio":
             audio = AUDIO_FORMATS[request.audio_format]
             options["format"] = audio.selector
             postprocessors.append(
@@ -345,9 +372,10 @@ class Engine:
                 postprocessors.append({"key": "FFmpegEmbedSubtitle"})
             cover_art = True
 
-        if request.sponsorblock:
+        if request.sponsorblock and not subtitles_only:
             postprocessors.append({"key": "ModifyChapters", "remove_sponsor_segments": SPONSORBLOCK_CATEGORIES})
-        postprocessors.append({"key": "FFmpegMetadata"})  # title/artist tags and chapters
+        if not subtitles_only:
+            postprocessors.append({"key": "FFmpegMetadata"})  # title/artist tags and chapters
         if cover_art:
             options["writethumbnail"] = True
             postprocessors.append({"key": "EmbedThumbnail"})
@@ -392,6 +420,48 @@ class Engine:
         except GalleryError as e:
             raise EngineError(str(e)) from None
         return files, None
+
+
+def _subtitle_files(entry: dict, request: Request) -> list[Path]:
+    """Sidecar files of a subtitles-only download: the .srt, plus .txt/.jpg when asked for.
+
+    yt-dlp writes everything next to the would-be media file (skip_download leaves no media):
+    ``<base>.<lang>.srt``, ``<base>.description`` and ``<base>.jpg``, where ``<base>`` is the
+    media filepath without its extension. Titles often contain dots ("Vol. 2"), so names are
+    built by appending to ``<base>``, never with ``with_suffix``. The description is renamed
+    to ``.txt`` so it opens anywhere.
+    """
+    downloads = entry.get("requested_downloads") or []
+    if not downloads:
+        return []
+    base = Path(downloads[0]["filepath"]).with_suffix("")  # drops only the real media extension
+
+    def sibling(suffix: str) -> Path:
+        return base.with_name(base.name + suffix)
+
+    files = []
+    for lang, sub in (entry.get("requested_subtitles") or {}).items():
+        # yt-dlp records the written (and converted) path on the subtitle entry itself.
+        path = Path(sub["filepath"]) if sub.get("filepath") else sibling(f".{lang}.{sub.get('ext') or 'srt'}")
+        if path.is_file():
+            files.append(path)
+    if request.save_description:
+        desc = sibling(".description")
+        if desc.is_file():
+            files.append(desc.replace(sibling(".txt")))
+    if request.save_thumbnail:
+        thumbs = [Path(t["filepath"]) for t in entry.get("thumbnails") or [] if t.get("filepath")]
+        files += [t for t in thumbs if t.is_file()]
+    return files
+
+
+def _has_subtitles(info: dict, lang: str) -> bool:
+    """Whether the link offers this language, written by hand or auto-generated."""
+    return any(lang in (info.get(key) or {}) for key in ("subtitles", "automatic_captions"))
+
+
+def _no_subtitles(lang: str) -> str:
+    return f"This video has no subtitles in \"{lang}\"."
 
 
 def bundle(files: list[Path], out_dir: Path, title: str | None) -> Path:
@@ -444,6 +514,8 @@ def _is_post(info: dict) -> bool:
 
 def _stream_count(request: Request, info: dict) -> int:
     """How many separate downloads yt-dlp will make, so progress can span all of them."""
+    if request.kind == "subtitles":
+        return 1  # subtitles only: no media streams at all
     if request.kind == "audio" or request.trimmed:  # a trimmed download is one ffmpeg pass
         return 1
     has_audio_only = any(f.get("vcodec") == "none" and f.get("acodec") not in (None, "none")
