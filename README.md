@@ -22,6 +22,7 @@ All three use the same library, so they offer the same options.
 
 - Video up to 4K. AV1 or VP9 for the best picture, or H.264 for any device. HDR, MP4 or MKV, embedded subtitles.
 - Audio as MP3, M4A, Opus, FLAC, WAV or the original stream, with cover art and tags.
+- Subtitles on their own as `.srt`, optionally with the description and thumbnail.
 - Images from photo posts, carousels and albums.
 - Every quality with its codec and file size, shown before you download.
 - Clips: download only `1:30` to `2:00`, for example.
@@ -54,7 +55,7 @@ aio-grab https://youtu.be/dQw4w9WgXcQ           # best video, up to 4K
 aio-grab -q 1080 --compatible URL               # 1080p H.264, plays on any device
 aio-grab -x URL                                 # MP3, 320 kbps
 aio-grab -x -f flac URL                         # lossless audio
-aio-grab --subs-only en <link>                  # subtitles only, as .srt, no video
+aio-grab --subs-only en URL                     # subtitles only, as .srt, no video
 aio-grab --start 1:30 --end 2:00 URL            # only that part
 aio-grab -i URL                                 # list qualities and sizes, download nothing
 aio-grab -a links.txt -o ~/Downloads            # one link per line
@@ -104,7 +105,7 @@ user and password with HTTP Basic authentication.
 | `POST /api/probe` `{"url": ...}` | Title, thumbnail, each resolution with codec and size, audio and subtitles. `kind` is `media`, `post` or `images`. |
 | `POST /api/jobs` | Starts a download and returns `202` with a job ID. Takes the same options as the library's `Request`. |
 | `GET /api/jobs/{id}` | `status`, `stage`, `progress`, `speed`, `eta`, `download_url` and `error` |
-| `GET /api/jobs/{id}/file` | The finished file. Posts and galleries come as one ZIP. |
+| `GET /api/jobs/{id}/file` | The finished file. Posts, galleries and subtitles with extras come as one ZIP. |
 | `GET /api/health` | Versions, the age of yt-dlp, the JavaScript runtimes found, and any warnings |
 
 ## Limitations

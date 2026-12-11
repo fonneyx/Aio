@@ -18,7 +18,7 @@ EPILOG = """examples:
   aio-grab -q 1080 --compatible URL                     1080p H.264, plays everywhere
   aio-grab -x URL                                       MP3, 320 kbps
   aio-grab -x -f flac URL                               lossless audio
-  aio-grab --subs-only en <link>                        subtitles only, as .srt, no video
+  aio-grab --subs-only en URL                           subtitles only, as .srt, no video
   aio-grab --start 1:30 --end 2:00 URL                  just that clip
   aio-grab --info URL                                   list qualities and sizes, no download
 """
@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     subs.add_argument("--subs-only", metavar="LANG",
                       help="download subtitles only as .srt, no video (e.g. en; en-orig for auto-generated)")
     subs.add_argument("--save-description", action="store_true", help="with --subs-only, also save the description as .txt")
-    subs.add_argument("--save-thumbnail", action="store_true", help="with --subs-only, also save the thumbnail as an image file")
+    subs.add_argument("--save-thumbnail", action="store_true", help="with --subs-only, also save the thumbnail as .jpg")
 
     audio = p.add_argument_group("audio")
     audio.add_argument("-x", "--audio", action="store_true", help="download audio only")

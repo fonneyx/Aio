@@ -57,6 +57,12 @@ def test_subs_only_downloads_subtitles_not_video(fake, tmp_path):
     assert request.save_description is True and request.save_thumbnail is True
 
 
+def test_extras_need_subs_only(fake, capsys):
+    assert cli.main(["--save-description", "https://youtu.be/x"]) == 2
+    assert "subtitles download" in capsys.readouterr().err
+    assert "engine" not in fake  # rejected before anything starts
+
+
 def test_info_json(fake, capsys):
     assert cli.main(["--info", "--json", "https://youtu.be/x"]) == 0
     assert json.loads(capsys.readouterr().out)["title"] == "Clip"

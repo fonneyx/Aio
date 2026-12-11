@@ -38,6 +38,8 @@ def test_quality_accepts_ints():
     {"kind": "audio", "audio_bitrate": "999"},
     {"kind": "subtitles"},
     {"kind": "subtitles", "start": "0:30"},
+    {"save_description": True},
+    {"kind": "audio", "save_thumbnail": True},
     {"start": "0:30", "end": "0:10"},
     {"start": "abc"},
     {"start": -5},

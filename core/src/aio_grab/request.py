@@ -72,9 +72,11 @@ class Request:
             raise ValueError(f"Kind must be one of: {', '.join(KINDS)}")
         if self.kind == "subtitles":
             if not self.subtitles:
-                raise ValueError("Subtitles need a language code, e.g. --subs-only en")
+                raise ValueError("Choose a subtitle language, e.g. en")
             if self.trimmed:
-                raise ValueError("Subtitles can't be trimmed; drop --start/--end for a subtitles-only download")
+                raise ValueError("Subtitles can't be trimmed; download them without a start or end")
+        elif self.save_description or self.save_thumbnail:
+            raise ValueError("The description and thumbnail can only be saved with a subtitles download")
         quality = str(self.quality)
         if quality != "best" and not (quality.isdigit() and 144 <= int(quality) <= MAX_RES):
             raise ValueError(f"Quality must be 'best' or a resolution from 144 to {MAX_RES}")

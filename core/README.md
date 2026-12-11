@@ -90,7 +90,7 @@ Invalid combinations raise `ValueError` when the `Request` is created.
 | `container` | `mp4`, `mkv` | `mp4` |
 | `subtitles` | language code to embed, e.g. `en`, or `en-orig` for auto-generated | none |
 | `save_description` | with `kind="subtitles"`: also save the description as `.txt` | `False` |
-| `save_thumbnail` | with `kind="subtitles"`: also save the thumbnail as an image file | `False` |
+| `save_thumbnail` | with `kind="subtitles"`: also save the thumbnail as `.jpg` | `False` |
 | `audio_format` | `original`, `mp3`, `m4a`, `opus`, `flac`, `wav` | `mp3` |
 | `audio_bitrate` | mp3: `320` `256` `192` `128`; m4a: `256` `192` `128` | highest |
 | `sponsorblock` | cut sponsor segments (YouTube) | `False` |
