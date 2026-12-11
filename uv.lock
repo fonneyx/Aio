@@ -33,7 +33,7 @@ dependencies = [
 requires-dist = [
     { name = "gallery-dl", specifier = ">=1.32.22" },
     { name = "static-ffmpeg", specifier = ">=3.0" },
-    { name = "yt-dlp", extras = ["curl-cffi", "default"], specifier = ">=2026.8.19" },
+    { name = "yt-dlp", extras = ["curl-cffi", "default"], specifier = ">=2026.10.26" },
 ]
 
 [[package]]
