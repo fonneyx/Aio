@@ -9,7 +9,7 @@ dependencies = [
     "aio-grab",
     "fastapi>=0.165.0",
     "python-telegram-bot>=22",
-    "uvicorn[standard]>=0.54.0",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [project.scripts]
